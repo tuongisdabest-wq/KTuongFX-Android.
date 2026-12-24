@@ -190,7 +190,7 @@ data class EpisodeOverviewResponse(val episodes: List<EpisodeInfo> = emptyList()
 data class VsSearchResponse(val items: List<Movie> = emptyList())
 
 @Serializable
-data class SubTrack(val code: String = "", val label: String = "", val url: String = "")
+data class SubTrack(val code: String = "", val label: String = "", val url: String = "", val lang: String = "")
 
 @Serializable
 data class ResolvedStream(val m3u8: String = "", val subtitles: List<SubTrack> = emptyList())

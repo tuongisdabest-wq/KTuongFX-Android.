@@ -264,8 +264,8 @@ object CdnRepository {
             }
             val vtt = playlist.substringBeforeLast('/') + "/subtitles.vtt"
             val label = (a["NAME"] ?: a["LANGUAGE"])?.takeIf { it.isNotBlank() } ?: "Phụ đề"
-            out += SubTrack("xc" + ('a' + out.size), label, vtt)
-            if (out.size >= 10) break
+            // Lấy hết, không giới hạn số lượng: tiếng Việt có thể nằm cuối danh sách.
+            out += SubTrack("xc${out.size}", label, vtt, a["LANGUAGE"].orEmpty())
         }
         return out
     }

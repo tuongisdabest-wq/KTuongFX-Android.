@@ -18,6 +18,7 @@ import com.ktuongfx.app.data.Server
 import com.ktuongfx.app.data.Session
 import com.ktuongfx.app.data.Store
 import com.ktuongfx.app.data.SubTrack
+import com.ktuongfx.app.data.Subs
 import com.ktuongfx.app.data.TmdbRepository
 import com.ktuongfx.app.data.VsmovRepository
 import com.ktuongfx.app.data.WorkerApi
@@ -43,7 +44,7 @@ data class PlayItem(
     val subs: List<SubTrack>,
     val startMs: Long,
     /** Có phụ đề do admin upload (ưu tiên chọn mặc định). */
-    val hasAdminSub: Boolean = false,
+    val adminSub: String? = null,
     /** Link dự phòng (qua Worker) dùng khi phát thẳng từ VSMOV bị lỗi. */
     val m3u8Fallback: String? = null,
     /** > 0: lần trước tập này lỗi nặng ở vị trí này (ms); phát lại từ đầu và hiện nút nhắc "Xem tiếp". */
@@ -270,9 +271,10 @@ class PlayerViewModel(handle: SavedStateHandle) : ViewModel() {
                 if ((isCdn || src == "SV") && m3u8 != null) subs = CdnRepository.subtitles(m3u8)
             }
             // Phụ đề admin upload theo từng tập (mã 3 chữ cái "xaa", "xab"… để ExoPlayer chọn được).
-            val adm = customSubs.filter { src != "SV" && it.url.isNotBlank() && it.ep_idx == e }.take(10)
-                .mapIndexed { i, c -> SubTrack("xa" + ('a' + i), c.lang_label.ifBlank { "Phụ đề" }, c.url) }
-            subs = adm + subs
+            val adm = customSubs.filter { src != "SV" && it.url.isNotBlank() && it.ep_idx == e }
+                .mapIndexed { i, c -> SubTrack("xa$i", c.lang_label.ifBlank { "Phụ đề" }, c.url) }
+            // Phụ đề admin đứng trước để khi cùng ngôn ngữ thì được ưu tiên.
+            subs = Subs.arrange(adm + subs)
             if (m3u8 == null) {
                 error = if (src == "VS" && embed != null) {
                     "Không lấy được link phát từ VSMOV. Kiểm tra mạng rồi thử lại."
@@ -285,7 +287,7 @@ class PlayerViewModel(handle: SavedStateHandle) : ViewModel() {
             if (Store.getProgress(slug, src, s, e) > 0.95f) start = 0L
             if (badPos >= 0) start = 0L
             Store.saveLast(slug, src, s, e)
-            item = PlayItem("$src|$s|$e", src, s, e, m3u8, embed, subs, start, hasAdminSub = adm.isNotEmpty(), m3u8Fallback = m3u8Fallback,
+            item = PlayItem("$src|$s|$e", src, s, e, m3u8, embed, subs, start, adminSub = adm.firstOrNull()?.code, m3u8Fallback = m3u8Fallback,
                 resumeHintMs = if (badPos >= 10_000L) badPos else 0L)
         }
     }

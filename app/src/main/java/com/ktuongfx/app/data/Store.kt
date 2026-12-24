@@ -73,7 +73,7 @@ object Store {
         return v
     }
 
-    /** "" = chưa chọn, "off" = tắt, hoặc mã ngôn ngữ (vie, eng). */
+    /** "" = chưa chọn, "off" = tắt, hoặc khóa ngôn ngữ từ [Subs.key] (vi, en...). */
     var subLang: String
         get() = sp?.getString("sub_lang", "") ?: ""
         set(v) { sp?.edit()?.putString("sub_lang", v)?.apply() }

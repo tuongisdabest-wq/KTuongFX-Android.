@@ -115,6 +115,7 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.ktuongfx.app.R
 import com.ktuongfx.app.data.Store
+import com.ktuongfx.app.data.Subs
 import com.ktuongfx.app.data.epTitle
 import com.ktuongfx.app.ui.detail.VsPickDialog
 import com.ktuongfx.app.ui.theme.AppCard
@@ -717,17 +718,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
             .setMimeType(MimeTypes.APPLICATION_M3U8)
             .build()
         if (!reload) {
-            val saved = Store.subLang
-            // Có sub admin upload thì ưu tiên làm mặc định (trừ khi người xem đã tắt hoặc tự chọn sub khác).
-            val sel = when {
-                item.subs.isEmpty() -> "off"
-                saved == "off" -> "off"
-                item.subs.any { it.code == saved } -> saved
-                item.hasAdminSub -> item.subs.first().code
-                saved.isEmpty() -> if (item.subs.any { it.code == "vie" }) "vie" else "off"
-                else -> "off"
-            }
-            subSel = sel
+            subSel = Subs.pick(item.subs, Store.subLang, item.adminSub)
         }
         applySub(player, subSel)
         player.setMediaItem(mi, resumeAt)
@@ -1280,7 +1271,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                     onVsRoute = { vsRoute = it; Store.vsRoute = it; useFallback = false },
                     onSub = {
                         subSel = it
-                        Store.subLang = it
+                        Store.subLang = item.subs.firstOrNull { t -> t.code == it }?.let(Subs::key) ?: "off"
                         applySub(player, it)
                     },
                     onSubSize = { subSizePct = it; Store.subSizePct = it },
@@ -1305,7 +1296,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                 if (item.subs.isEmpty()) {
                     Text("Tập này không có phụ đề rời.", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
                 } else {
-                    val pick: (String) -> Unit = { subSel = it; Store.subLang = it; applySub(player, it); panel = Panel.None }
+                    val pick: (String) -> Unit = { subSel = it; Store.subLang = item.subs.firstOrNull { t -> t.code == it }?.let(Subs::key) ?: "off"; applySub(player, it); panel = Panel.None }
                     OptionRow("Tắt", subSel == "off") { pick("off") }
                     item.subs.forEach { sb -> OptionRow(sb.label.ifBlank { sb.code }, subSel == sb.code) { pick(sb.code) } }
                 }
