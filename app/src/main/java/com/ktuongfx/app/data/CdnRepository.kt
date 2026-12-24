@@ -126,7 +126,7 @@ data class CdnTitle(
     val genres get() = info?.genres?.map { it.name }?.filter { it.isNotBlank() } ?: pick.genres
     val year get() = (info?.release_date ?: info?.first_air_date)?.take(4)?.takeIf { it.isNotBlank() }
         ?: pick.year.ifBlank { null } ?: first.year?.contentOrNull
-    val quality get() = first.renditions.firstOrNull()
+    val quality get() = first.renditions.firstOrNull()?.let(::qualityLabel)
     private val thumb get() = (episodes.firstOrNull { it.video.cover } ?: episodes.first())
         .video.thumb?.let { CdnRepository.resolve(it) }
     val poster get() = info?.poster_path?.let { "$TMDB_IMG_W342$it" } ?: thumb
@@ -280,5 +280,20 @@ object CdnRepository {
         } catch (e: Exception) {
             false
         }
+    }
+}
+
+/**
+ * "800p", "900p"... -> "Full HD". Kho chỉ ghi chiều cao, mà phim màn ảnh rộng (1920x800) thấp hơn 1080
+ * nên mỗi mức lấy một khoảng chiều cao. Chuỗi không phải dạng số + "p" thì giữ nguyên.
+ */
+internal fun qualityLabel(raw: String): String {
+    val h = raw.trim().removeSuffix("p").removeSuffix("P").toIntOrNull() ?: return raw
+    return when {
+        h >= 1600 -> "4K"
+        h >= 1200 -> "2K"
+        h >= 780 -> "Full HD"
+        h >= 480 -> "HD"
+        else -> "SD"
     }
 }
