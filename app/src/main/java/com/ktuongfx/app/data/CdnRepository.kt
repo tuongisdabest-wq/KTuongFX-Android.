@@ -117,12 +117,11 @@ data class CdnTitle(
     val isSeries get() = first.group?.type == "series"
     val tmdb get() = pick.tmdb ?: episodes.firstNotNullOfOrNull { it.video.tmdb }
 
-    /** Tên tự đặt ở dashboard > tên tiếng Việt trên TMDB > tên trong thư viện. */
     /** Tên TMDB: Việt > Anh > gốc. Chỉ dùng tên server khi phim chưa gắn TMDB. */
     val name: String
         get() = listOf(info?.vietnameseTitle, info?.englishTitle, info?.original_title, info?.original_name, pick.vi)
             .firstOrNull { !it.isNullOrBlank() }
-            ?: if (tmdb != null) "Đang tải tên…" else first.group?.name?.ifBlank { null } ?: first.title
+            ?: if (tmdb != null) "Chưa lấy được tên" else first.group?.name?.ifBlank { null } ?: first.title
     val originalName get() = info?.original_title ?: info?.original_name ?: ""
     val genres get() = info?.genres?.map { it.name }?.filter { it.isNotBlank() } ?: pick.genres
     val year get() = (info?.release_date ?: info?.first_air_date)?.take(4)?.takeIf { it.isNotBlank() }
