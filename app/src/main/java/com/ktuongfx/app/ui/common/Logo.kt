@@ -1,5 +1,13 @@
 package com.ktuongfx.app.ui.common
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.PathOperation
+import com.ktuongfx.app.ui.theme.AppViolet
+import com.ktuongfx.app.ui.theme.AppOrchid
+import com.ktuongfx.app.ui.theme.AppRed
+import com.ktuongfx.app.ui.theme.DisplayFont
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,35 +29,35 @@ import androidx.compose.ui.unit.sp
 import com.ktuongfx.app.ui.theme.AppBlack
 import com.ktuongfx.app.ui.theme.AppGold
 
-/** Biểu tượng cuộn phim: ô vàng, hai hàng lỗ kéo phim và tam giác phát ở giữa. */
+/** Biểu tượng cuống vé gradient, tam giác phát trắng và chấm sáng. */
 @Composable
 fun LogoIcon(iconSize: Dp = 27.dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(iconSize)) {
-        val s = size.minDimension
-        drawRoundRect(AppGold, size = Size(s, s), cornerRadius = CornerRadius(s * 0.25f))
-        val hw = s * 0.10f
-        val hh = s * 0.11f
-        for (i in 0..3) {
-            val y = s * (0.16f + i * 0.19f)
-            drawRoundRect(AppBlack, topLeft = Offset(s * 0.11f, y), size = Size(hw, hh), cornerRadius = CornerRadius(hw * 0.28f))
-            drawRoundRect(AppBlack, topLeft = Offset(s * 0.79f, y), size = Size(hw, hh), cornerRadius = CornerRadius(hw * 0.28f))
+        val u = size.minDimension / 100f
+        val ticket = Path().apply {
+            addRoundRect(RoundRect(Rect(6 * u, 6 * u, 94 * u, 94 * u), CornerRadius(24 * u)))
         }
+        val notches = Path().apply {
+            addOval(Rect(Offset(6 * u, 50 * u), 12 * u))
+            addOval(Rect(Offset(94 * u, 50 * u), 12 * u))
+        }
+        val body = Path().apply { op(ticket, notches, PathOperation.Difference) }
+        drawPath(body, Brush.linearGradient(listOf(AppViolet, AppOrchid, AppRed), Offset.Zero, Offset(size.width, size.height)))
         val tri = Path().apply {
-            moveTo(s * 0.41f, s * 0.31f)
-            lineTo(s * 0.41f, s * 0.69f)
-            lineTo(s * 0.73f, s * 0.50f)
-            close()
+            moveTo(38 * u, 31 * u); lineTo(73 * u, 50 * u); lineTo(38 * u, 69 * u); close()
         }
-        drawPath(tri, AppBlack)
+        drawPath(tri, Color.White)
+        drawCircle(AppGold, 8 * u, Offset(74 * u, 25 * u))
     }
 }
 
 @Composable
 fun LogoWordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        LogoIcon(27.dp)
-        Spacer(Modifier.width(7.dp))
-        Text("KTuongFX", color = AppGold, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+        LogoIcon(30.dp)
+        Spacer(Modifier.width(8.dp))
+        Text("KTuong", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont, letterSpacing = (-0.4).sp)
+        Text("FX", color = AppGold, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont)
     }
 }
 

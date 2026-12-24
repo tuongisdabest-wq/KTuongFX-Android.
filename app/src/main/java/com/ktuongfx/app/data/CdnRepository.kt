@@ -71,6 +71,12 @@ data class CdnTmdbInfo(
     val production_countries: List<CdnCountry> = emptyList(),
     val translations: CdnTranslations? = null
 ) {
+    val englishTitle: String?
+        get() {
+            val en = translations?.translations?.firstOrNull { it.iso_639_1 == "en" }?.data
+            return en?.title?.takeIf { it.isNotBlank() } ?: en?.name?.takeIf { it.isNotBlank() }
+        }
+
     /** Tên tiếng Việt thật sự có trên TMDB; không có thì null (không lấy tên gốc chữ Hàn, Nhật…). */
     val vietnameseTitle: String?
         get() {
@@ -112,12 +118,11 @@ data class CdnTitle(
     val tmdb get() = pick.tmdb ?: episodes.firstNotNullOfOrNull { it.video.tmdb }
 
     /** Tên tự đặt ở dashboard > tên tiếng Việt trên TMDB > tên trong thư viện. */
+    /** Tên TMDB: Việt > Anh > gốc. Chỉ dùng tên server khi phim chưa gắn TMDB. */
     val name: String
-        get() = pick.name.ifBlank { null }
-            ?: info?.vietnameseTitle
-            ?: pick.vi.ifBlank { null }
-            ?: first.group?.name?.ifBlank { null }
-            ?: first.title
+        get() = listOf(info?.vietnameseTitle, info?.englishTitle, info?.original_title, info?.original_name, pick.vi)
+            .firstOrNull { !it.isNullOrBlank() }
+            ?: if (tmdb != null) "Đang tải tên…" else first.group?.name?.ifBlank { null } ?: first.title
     val originalName get() = info?.original_title ?: info?.original_name ?: ""
     val genres get() = info?.genres?.map { it.name }?.filter { it.isNotBlank() } ?: pick.genres
     val year get() = (info?.release_date ?: info?.first_air_date)?.take(4)?.takeIf { it.isNotBlank() }
@@ -135,7 +140,8 @@ data class CdnTitle(
         (if (seasons.size == 1) tmdb?.season else null) ?: ep.video.tmdb?.season ?: ep.video.season ?: 1
 
     fun episodeName(ep: CdnEpisode): String {
-        val n = ep.video.episode ?: return ep.video.title
+        val n = ep.video.episode
+            ?: return if (episodes.size == 1) "Full" else "Tập ${episodes.indexOf(ep) + 1}"
         return if (seasons.size > 1) "Mùa ${ep.video.season ?: 1} · Tập $n" else "Tập $n"
     }
 

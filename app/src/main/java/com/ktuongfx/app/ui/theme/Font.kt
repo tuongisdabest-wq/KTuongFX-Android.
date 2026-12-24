@@ -27,6 +27,14 @@ val AppFont = FontFamily(
     Font(googleFont = beVietnamPro, fontProvider = fontProvider, weight = FontWeight.ExtraBold)
 )
 
+private val bricolage = GoogleFont("Bricolage Grotesque")
+
+/** Font tiêu đề. */
+val DisplayFont = FontFamily(
+    Font(googleFont = bricolage, fontProvider = fontProvider, weight = FontWeight.Bold),
+    Font(googleFont = bricolage, fontProvider = fontProvider, weight = FontWeight.ExtraBold)
+)
+
 /** Typography mặc định của Material 3 nhưng đổi toàn bộ sang [AppFont]. */
 val AppTypography: Typography = Typography().let { d ->
     Typography(

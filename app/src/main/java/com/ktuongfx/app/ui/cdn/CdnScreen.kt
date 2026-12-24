@@ -1,5 +1,14 @@
 package com.ktuongfx.app.ui.cdn
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.zIndex
+import kotlin.math.abs
+import com.ktuongfx.app.ui.common.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -55,20 +64,26 @@ fun CdnScreen(onOpen: (String) -> Unit, onPlay: (String) -> Unit, vm: CdnViewMod
         modifier = Modifier.fillMaxSize().background(AppBlack).statusBarsPadding()
     ) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp + LocalNavInset.current),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("KTuongFX", color = AppGold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(" Server", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Spacer(Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Server", color = Color(0xFFE4DEF5), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont)
+                            Text("KTUONGFX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(start = 10.dp).clip(ticketShape(6.dp, 10.dp)).background(BrandBrush)
+                                    .padding(horizontal = 9.dp, vertical = 3.dp))
+                        }
+                        Text("${vm.items.size} phim trong kho riêng", color = TextDim, fontSize = 12.5.sp)
+                    }
                     IconButton(
                         onClick = { searching = !searching; if (!searching) query = "" },
-                        modifier = Modifier.size(38.dp).background(AppCard, CircleShape)
+                        modifier = Modifier.size(44.dp).border(1.dp, AppLine, ticketShape(12.dp, 18.dp))
                     ) { Icon(Icons.Filled.Search, "Tìm kiếm", tint = Color.White) }
                 }
             }
@@ -76,19 +91,20 @@ fun CdnScreen(onOpen: (String) -> Unit, onPlay: (String) -> Unit, vm: CdnViewMod
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text("Tìm theo tên") })
             }
-            val hero = vm.items.firstOrNull()
-            if (hero != null && query.isBlank()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Hero(hero, { onOpen(hero.key) }, { onPlay(hero.episodes.first().id) })
+            val recent = vm.items.take(6)
+            if (recent.isNotEmpty() && query.isBlank()) item(span = { GridItemSpan(maxLineSpan) }) {
+                RecentStack(recent, onOpen, onPlay)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().clip(CtaShape).background(AppCardSoft).border(1.dp, AppLine, CtaShape).padding(4.dp)) {
                     listOf("Tất cả", "Phim lẻ", "Phim bộ").forEachIndexed { i, label ->
                         Text(
-                            label, fontSize = 13.sp,
-                            color = if (filter == i) TextOnGold else TextSoft,
-                            fontWeight = if (filter == i) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.clip(CircleShape).background(if (filter == i) AppGold else AppCard)
-                                .clickable { filter = i }.padding(horizontal = 16.dp, vertical = 7.dp)
+                            label, fontSize = 13.sp, textAlign = TextAlign.Center,
+                            color = if (filter == i) AppBlack else TextMuted,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).clip(ticketShape(12.dp, 20.dp))
+                                .background(if (filter == i) Color(0xFFF8F5FF) else Color.Transparent)
+                                .clickable { filter = i }.padding(vertical = 9.dp)
                         )
                     }
                 }
@@ -121,38 +137,77 @@ fun CdnScreen(onOpen: (String) -> Unit, onPlay: (String) -> Unit, vm: CdnViewMod
     }
 }
 
+/** Phim mới thêm xếp chồng: vuốt ngang, thẻ hai bên nghiêng và lùi ra sau. */
 @Composable
-private fun Hero(item: CdnTitle, onOpen: () -> Unit, onPlay: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(20.dp)).background(AppCard).clickable(onClick = onOpen)) {
-        AsyncImage(item.backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black)))
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-            Text(item.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(item.year, item.genres.firstOrNull(), item.quality).joinToString(" · "),
-                color = TextSoft, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
+private fun RecentStack(items: List<CdnTitle>, onOpen: (String) -> Unit, onPlay: (String) -> Unit) {
+    val pager = rememberPagerState { items.size }
+    val current = items[pager.currentPage.coerceIn(0, items.lastIndex)]
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardW = maxWidth * 0.54f
+            HorizontalPager(
+                state = pager,
+                pageSize = PageSize.Fixed(cardW),
+                contentPadding = PaddingValues(horizontal = (maxWidth - cardW) / 2),
+                beyondViewportPageCount = 2,
+                modifier = Modifier.height(cardW * 1.5f + 24.dp)
+            ) { page ->
+                val item = items[page]
+                val off = ((page - pager.currentPage) - pager.currentPageOffsetFraction).coerceIn(-1.5f, 1.5f)
+                Box(
+                    Modifier
+                        .zIndex(2f - abs(off))
+                        .padding(vertical = 12.dp)
+                        .graphicsLayer {
+                            rotationZ = off * 9f
+                            val sc = 1f - abs(off) * 0.12f
+                            scaleX = sc
+                            scaleY = sc
+                            translationX = -off * size.width * 0.18f
+                            alpha = 1f - abs(off) * 0.35f
+                        }
+                        .fillMaxSize()
+                        .clip(ticketShape(20.dp, 40.dp))
+                        .background(AppCard)
+                        .border(1.5.dp, Color(0x55FFFFFF), ticketShape(20.dp, 40.dp))
+                        .clickable { onOpen(item.key) }
+                ) {
+                    AsyncImage(item.poster, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xE60E0A1A))))
+                    Text(item.name, color = Color.White, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold,
+                        fontFamily = DisplayFont, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp))
+                    if (page == 0) Text("✦ VỪA THÊM", color = AppBlack, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).clip(ticketShape(7.dp, 12.dp))
+                            .background(AppGreen).padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+            }
+        }
+        Text(listOfNotNull(current.year, current.genres.firstOrNull(), current.quality).joinToString(" · "),
+            color = TextMuted, fontSize = 12.5.sp)
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(AppGold).clickable(onClick = onPlay)
-                    .padding(horizontal = 20.dp, vertical = 9.dp),
+                Modifier.clip(CtaShape).background(AppGold).clickable { onPlay(current.episodes.first().id) }
+                    .padding(horizontal = 32.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.PlayArrow, null, tint = TextOnGold, modifier = Modifier.size(18.dp))
-                Text(" Phát ngay", color = TextOnGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Filled.PlayArrow, null, tint = TextOnGold, modifier = Modifier.size(20.dp))
+                Text(" Phát ngay", color = TextOnGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
             }
+            Text("Chi tiết", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(CtaShape).background(AppCardSoft).border(1.dp, AppLine, CtaShape)
+                    .clickable { onOpen(current.key) }.padding(horizontal = 22.dp, vertical = 13.dp))
         }
     }
 }
 
 @Composable
 private fun Poster(item: CdnTitle, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick)) {
-        AsyncImage(item.poster, item.name,
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(AppCard),
-            contentScale = ContentScale.Crop)
-        Spacer(Modifier.height(6.dp))
-        Text(item.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(listOfNotNull(item.year, item.quality).joinToString(" · "), color = TextDim, fontSize = 11.sp)
-    }
+    PosterCard(
+        title = item.name,
+        imageUrl = item.poster,
+        episode = if (item.isSeries) "${item.episodes.size} tập" else null,
+        subtitle = listOfNotNull(item.year, item.quality).joinToString(" · "),
+        onClick = onClick
+    )
 }

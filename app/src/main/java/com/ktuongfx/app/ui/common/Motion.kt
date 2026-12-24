@@ -1,5 +1,6 @@
 package com.ktuongfx.app.ui.common
 
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -18,7 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 fun Modifier.pressClickable(onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(durationMillis = 120), label = "press")
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "press")
     this
         .graphicsLayer {
             scaleX = scale

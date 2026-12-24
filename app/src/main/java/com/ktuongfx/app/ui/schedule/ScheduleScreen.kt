@@ -144,7 +144,7 @@ fun ScheduleScreen(
     val selDate = today.plusDays(sel.toLong())
 
     Box(Modifier.fillMaxSize().background(VioletBg)) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp + com.ktuongfx.app.ui.common.LocalNavInset.current)) {
             item(key = "top") {
                 if (featured != null) {
                     Hero(featured, whenText(sel, selDate), onOpen)

@@ -1,5 +1,24 @@
 package com.ktuongfx.app
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.blur.hazeBlur
+import com.ktuongfx.app.ui.common.*
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,17 +38,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -244,54 +255,75 @@ private fun MainTabs(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val holder = rememberSaveableStateHolder()
     // 0 Trang chủ, 1 Server, 2 Lịch chiếu, 3 Tài khoản
-    val tabs = listOf("Trang chủ", "Server", "Lịch chiếu", "Tài khoản")
-    Scaffold(
-        containerColor = AppBlack,
-        bottomBar = {
-            // Tab Lịch chiếu và Tài khoản dùng tông tím; Trang chủ và Server giữ đen và vàng.
-            val violet = tab >= 2
-            NavigationBar(containerColor = if (violet) VioletBg else AppBlack) {
-                tabs.forEachIndexed { i, label ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = {
-                            when (i) {
-                                0 -> Icon(Icons.Filled.Home, contentDescription = label)
-                                1 -> Icon(painterResource(R.drawable.ic_server_tab), contentDescription = label)
-                                2 -> Icon(Icons.Filled.DateRange, contentDescription = label)
-                                else -> Icon(Icons.Filled.Person, contentDescription = label)
-                            }
-                        },
-                        label = { Text(label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = if (violet) VioletAcc else AppGold,
-                            selectedTextColor = if (violet) VioletAcc else AppGold,
-                            indicatorColor = if (violet) VioletCard else AppCard,
-                            unselectedIconColor = TextDim,
-                            unselectedTextColor = TextDim
+    val tabs = listOf(
+        "Trang chủ" to R.drawable.ic_tab_home, "Server" to R.drawable.ic_tab_server,
+        "Lịch chiếu" to R.drawable.ic_tab_calendar, "Tài khoản" to R.drawable.ic_tab_user
+    )
+    val haze = rememberHazeState()
+    val navInset = 80.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize().background(AppBlack)) {
+        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+            CompositionLocalProvider(LocalNavInset provides navInset) {
+                // Giữ vị trí cuộn của từng tab khi chuyển qua lại.
+                holder.SaveableStateProvider(tab) {
+                    when (tab) {
+                        0 -> HomeScreen(
+                            onMovieClick = { m -> onOpen(m.slug, "KK") },
+                            onHeroOpen = { slide -> onOpen(slide.slug, "KK") },
+                            onContinue = onContinue,
+                            onActorClick = onActor,
+                            onSearch = onSearch,
+                            onBrowse = onBrowse
                         )
-                    )
+                        1 -> CdnScreen(onOpen = onCdnOpen, onPlay = onCdnPlay)
+                        2 -> ScheduleScreen(onOpen = onOpen)
+                        else -> AccountScreen(onOpen = onOpen, onPlay = onPlay)
+                    }
                 }
             }
         }
-    ) { padding ->
-        Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
-            // Giữ vị trí cuộn của từng tab khi chuyển qua lại.
-            holder.SaveableStateProvider(tab) {
-                when (tab) {
-                    0 -> HomeScreen(
-                        onMovieClick = { m -> onOpen(m.slug, "KK") },
-                        onHeroOpen = { slide -> onOpen(slide.slug, "KK") },
-                        onContinue = onContinue,
-                        onActorClick = onActor,
-                        onSearch = onSearch,
-                        onBrowse = onBrowse
-                    )
-                    1 -> CdnScreen(onOpen = onCdnOpen, onPlay = onCdnPlay)
-                    2 -> ScheduleScreen(onOpen = onOpen)
-                    else -> AccountScreen(onOpen = onOpen, onPlay = onPlay)
-                }
+        FloatingNavBar(tabs, tab, haze, { tab = it }, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** Thanh điều hướng nổi, kính mờ; tab đang chọn là viên gradient có chữ. */
+@Composable
+private fun FloatingNavBar(
+    tabs: List<Pair<String, Int>>,
+    selected: Int,
+    haze: HazeState,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = ticketShape(22.dp, 34.dp)
+    Row(
+        modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(shape)
+            .hazeBlur(input = HazeInput.Backdrop(haze))
+            .background(Color(0xE019132B))
+            .border(1.dp, Color(0x668B6CFF), shape)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        tabs.forEachIndexed { i, (label, icon) ->
+            val on = i == selected
+            Row(
+                Modifier
+                    .clip(ticketShape(18.dp, 26.dp))
+                    .then(if (on) Modifier.background(BrandBrush) else Modifier)
+                    .pressClickable { onSelect(i) }
+                    .animateContentSize(spring(dampingRatio = 0.65f, stiffness = 400f))
+                    .height(48.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(painterResource(icon), label, tint = if (on) Color.White else TextMuted, modifier = Modifier.size(24.dp))
+                if (on) Text("  $label", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

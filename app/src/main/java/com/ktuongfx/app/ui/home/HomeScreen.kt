@@ -1,5 +1,14 @@
 package com.ktuongfx.app.ui.home
 
+import androidx.compose.material.icons.filled.PlayArrow
+import com.ktuongfx.app.ui.common.BrandBrush
+import com.ktuongfx.app.ui.common.CardShape
+import com.ktuongfx.app.ui.common.PosterShape
+import com.ktuongfx.app.ui.common.ticketShape
+import com.ktuongfx.app.ui.common.LocalNavInset
+import com.ktuongfx.app.ui.theme.DisplayFont
+import com.ktuongfx.app.ui.theme.AppRed
+import com.ktuongfx.app.ui.theme.AppViolet
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -121,7 +130,7 @@ fun HomeScreen(
                 Modifier.fillMaxSize(),
                 state = listState,
                 flingBehavior = rememberGlideFling(),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 16.dp + LocalNavInset.current)
             ) {
                 item(key = "hero") { HeroSection(vm, onHeroOpen) }
 
@@ -318,13 +327,11 @@ private fun RowError(title: String, message: String, onRetry: () -> Unit) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(
-        text,
-        color = Color.White,
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(18.dp).clip(CircleShape).background(BrandBrush))
+        Spacer(Modifier.width(9.dp))
+        Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont)
+    }
 }
 
 @Composable
@@ -335,17 +342,30 @@ private fun ContinueRow(list: List<Store.HistEntry>, onContinue: (Store.HistEntr
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(list, key = { it.slug }) { e ->
-                PosterCard(
-                    title = e.name,
-                    imageUrl = e.poster,
-                    modifier = Modifier.width(110.dp),
-                    progress = e.progress,
-                    subtitle = e.epLabel,
-                    onClick = { onContinue(e) }
-                )
+            items(list, key = { it.slug }) { e -> ContinueCard(e) { onContinue(e) } }
+        }
+    }
+}
+
+/** Thẻ ngang "Đang xem dở": tên, tập, nút phát và thanh tiến độ. */
+@Composable
+private fun ContinueCard(e: Store.HistEntry, onClick: () -> Unit) {
+    Box(Modifier.width(232.dp).height(132.dp).pressClickable(onClick).clip(CardShape)) {
+        PulseImage(model = e.poster, contentDescription = e.name, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF20E0A1A))))
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 10.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(e.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(e.epLabel, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(34.dp).clip(ticketShape(10.dp, 16.dp)).background(AppGold), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, "Xem tiếp", tint = TextOnGold)
             }
         }
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(e.progress.coerceIn(0f, 1f)).height(3.dp).background(BrandBrush))
     }
 }
 
@@ -400,12 +420,12 @@ private fun RankedItem(rank: Int, title: String, imageUrl: String?, episode: Str
     Row(Modifier.pressClickable(onClick)) {
         RankNumber(rank, Modifier.width(numberW).height(150.dp))
         Column(Modifier.width(100.dp).offset(x = (-22).dp)) {
-            Box(Modifier.width(100.dp).height(150.dp).clip(RoundedCornerShape(8.dp))) {
+            Box(Modifier.width(100.dp).height(150.dp).clip(PosterShape)) {
                 PulseImage(model = imageUrl, contentDescription = title, modifier = Modifier.fillMaxSize())
                 if (!episode.isNullOrBlank()) {
                     Text(
                         episode,
-                        color = Color(0xFF412402),
+                        color = TextOnGold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -437,7 +457,7 @@ private fun RankNumber(rank: Int, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.BottomEnd) {
         Text(
             "$rank",
-            style = base.copy(color = Color(0xFF9A9AAB), drawStyle = Stroke(width = 7f, join = StrokeJoin.Round)),
+            style = base.copy(brush = Brush.verticalGradient(listOf(AppGold, AppRed, AppViolet)), drawStyle = Stroke(width = 9f, join = StrokeJoin.Round)),
             softWrap = false,
             modifier = Modifier.wrapContentWidth(align = Alignment.End, unbounded = true)
         )

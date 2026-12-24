@@ -186,7 +186,7 @@ fun HeroCarousel(
 
         Button(
             onClick = { openCurrent() },
-            shape = RoundedCornerShape(24.dp),
+            shape = com.ktuongfx.app.ui.common.CtaShape,
             colors = ButtonDefaults.buttonColors(containerColor = AppGold, contentColor = TextOnGold),
             modifier = Modifier.padding(horizontal = 20.dp).padding(top = 8.dp).fillMaxWidth().height(WatchBtnH)
         ) {

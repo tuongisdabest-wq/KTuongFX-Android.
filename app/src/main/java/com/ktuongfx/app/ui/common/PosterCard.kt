@@ -1,5 +1,7 @@
 package com.ktuongfx.app.ui.common
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -49,7 +51,8 @@ fun PosterCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (horizontal) 16f / 9f else 2f / 3f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(PosterShape)
+                .border(1.dp, Color(0x1FFFFFFF), PosterShape)
         ) {
             PulseImage(
                 model = imageUrl,
@@ -59,16 +62,16 @@ fun PosterCard(
             if (!episode.isNullOrBlank()) {
                 Text(
                     episode,
-                    color = BadgeTextDark,
-                    fontSize = 10.sp,
+                    color = Color.White,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(AppGold)
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color(0xC70E0A1A))
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
             if (bilingual) {
@@ -83,21 +86,22 @@ fun PosterCard(
                         fontWeight = FontWeight.ExtraBold,
                         shadow = Shadow(Color.Black, blurRadius = 10f)
                     ),
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 22.dp)
                 )
             }
             if (progress != null && progress > 0f) {
                 Box(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x59FFFFFF))
                 ) {
-                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(AppGold))
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(BrandBrush))
                 }
             }
         }
         Text(
             title,
             color = TextSoft,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp)

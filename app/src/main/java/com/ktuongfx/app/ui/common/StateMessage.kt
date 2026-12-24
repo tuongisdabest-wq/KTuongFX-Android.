@@ -41,16 +41,13 @@ fun StateMessage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(
-            Modifier.size(52.dp).clip(CircleShape).background(AppGold.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) { Icon(icon, contentDescription = null, tint = AppGold, modifier = Modifier.size(26.dp)) }
+        Mascot()
         Text(title, color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(message, color = TextMuted, fontSize = 12.5.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {
             Button(
                 onClick = onAction,
-                shape = RoundedCornerShape(20.dp),
+                shape = CtaShape,
                 colors = ButtonDefaults.buttonColors(containerColor = AppGold, contentColor = TextOnGold),
                 modifier = Modifier.padding(top = 8.dp)
             ) { Text(actionLabel, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }

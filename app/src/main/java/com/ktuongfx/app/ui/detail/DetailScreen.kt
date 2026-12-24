@@ -202,8 +202,9 @@ private fun DetailContent(
         Store.getPosition(vm.slug, vm.source, vm.serverIdx, swEp) <= 0L
     ) Store.getPosition(vm.slug, last.source, last.server, last.ep) else 0L
     val playLabel = when {
-        sameSrc -> "Xem tiếp ${epTitle(lastName!!).lowercase()}"
-        switched && swName != null -> (if (carryMs > 0L) "Xem tiếp " else "Phát ") + epTitle(swName).lowercase() + " · " + srcName
+        sameSrc -> if (eps.size == 1) "Xem tiếp" else "Xem tiếp ${epTitle(lastName!!).lowercase()}"
+        switched && swName != null -> (if (carryMs > 0L) "Xem tiếp" else "Phát") +
+            (if (eps.size == 1) "" else " " + epTitle(swName).lowercase()) + " · " + srcName
         else -> "Phát"
     }
     val playAction = {
@@ -336,9 +337,9 @@ private fun DetailContent(
 
                     Button(
                         onClick = { playAction() },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = com.ktuongfx.app.ui.common.CtaShape,
                         colors = ButtonDefaults.buttonColors(containerColor = AppGold, contentColor = TextOnGold),
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(48.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(52.dp),
                         enabled = servers.isNotEmpty()
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)

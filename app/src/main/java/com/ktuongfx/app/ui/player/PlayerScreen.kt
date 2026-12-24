@@ -1,5 +1,8 @@
 package com.ktuongfx.app.ui.player
 
+import androidx.media3.common.TrackSelectionOverride
+import com.ktuongfx.app.ui.common.CtaShape
+import com.ktuongfx.app.ui.common.ticketShape
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -112,7 +115,7 @@ import com.ktuongfx.app.ui.theme.TextMuted
 import com.ktuongfx.app.ui.theme.TextOnGold
 import kotlinx.coroutines.delay
 
-private enum class Panel { None, Episodes, Settings, Source }
+private enum class Panel { None, Episodes, Settings, Source, Subs, Audio }
 
 private val RESIZE_NAMES = listOf("Vừa màn hình", "Lấp đầy", "Kéo giãn")
 private val SUB_COLORS = listOf(0xFFFFFFFF.toInt(), 0xFFFFE45C.toInt(), 0xFF67E8F9.toInt(), 0xFF86EFAC.toInt())
@@ -1056,18 +1059,8 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                         Text(vm.currentEpisodeLabel(), color = Color(0xFFD0D0D8), fontSize = 12.5.sp, maxLines = 1)
                     }
                     SourceChip(vm) { panel = Panel.Source }
-                    if (item.subs.isNotEmpty()) {
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(if (subSel != "off") AppGold else Color(0x59000000))
-                                .clickable { panel = Panel.Settings },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("CC", color = if (subSel != "off") TextOnGold else Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
+                    PlayerPill("Phụ đề", active = item.subs.isNotEmpty() && subSel != "off") { panel = Panel.Subs }
+                    PlayerPill("Âm thanh", active = false) { panel = Panel.Audio }
                     RoundBtn({ panel = Panel.Settings }) { Icon(Icons.Filled.Settings, "Cài đặt", tint = Color.White) }
                 }
 
@@ -1250,6 +1243,20 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                     onClose = { panel = Panel.None }
                 )
             }
+            Panel.Subs -> PanelContainer(onClose = { panel = Panel.None }) {
+                SectionLabel("Phụ đề")
+                if (item.subs.isEmpty()) {
+                    Text("Tập này không có phụ đề rời.", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                } else {
+                    val pick: (String) -> Unit = { subSel = it; Store.subLang = it; applySub(player, it); panel = Panel.None }
+                    OptionRow("Tắt", subSel == "off") { pick("off") }
+                    item.subs.forEach { sb -> OptionRow(sb.label.ifBlank { sb.code }, subSel == sb.code) { pick(sb.code) } }
+                }
+                OptionRow("Kiểu phụ đề và chỉnh thời gian", false) { panel = Panel.Settings }
+            }
+            Panel.Audio -> PanelContainer(onClose = { panel = Panel.None }) {
+                AudioPanel(player) { panel = Panel.None }
+            }
             Panel.None -> Unit
         }
     }
@@ -1413,6 +1420,50 @@ private fun SourcePanel(vm: PlayerViewModel, onClose: () -> Unit) {
 }
 
 @Composable
+private fun PlayerPill(label: String, active: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (active) TextOnGold else Color.White,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(CtaShape)
+            .background(if (active) AppGold else Color(0x66000000))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    )
+}
+
+/** Chọn audio track có trong luồng đang phát. */
+@Composable
+private fun AudioPanel(player: ExoPlayer, onPicked: () -> Unit) {
+    SectionLabel("Âm thanh")
+    val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+    if (groups.isEmpty()) {
+        Text("Chưa đọc được audio track.", color = TextMuted, fontSize = 12.sp)
+        return
+    }
+    var n = 0
+    groups.forEach { group ->
+        for (i in 0 until group.length) {
+            if (!group.isTrackSupported(i)) continue
+            n++
+            val f = group.getTrackFormat(i)
+            val lang = f.language?.takeIf { it != "und" }?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.forLanguageTag("vi")) }
+            val label = f.label?.takeIf { it.isNotBlank() } ?: lang ?: "Track $n"
+            val hint = if (f.channelCount > 0) "${f.channelCount} kênh" else null
+            OptionRow(label, group.isTrackSelected(i), hint) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                    .build()
+                onPicked()
+            }
+        }
+    }
+}
+
+@Composable
 private fun PanelContainer(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(
         Modifier
@@ -1425,7 +1476,7 @@ private fun PanelContainer(onClose: () -> Unit, content: @Composable ColumnScope
                 .align(Alignment.CenterEnd)
                 .width(330.dp)
                 .fillMaxHeight()
-                .background(Color(0xF70E0E14))
+                .background(Color(0xF719132B))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -1441,7 +1492,7 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun OptionRow(label: String, selected: Boolean, hint: String? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(9.dp)
+    val shape = ticketShape(9.dp, 16.dp)
     Row(
         Modifier
             .fillMaxWidth()

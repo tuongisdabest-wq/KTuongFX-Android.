@@ -150,7 +150,7 @@ private fun fieldColors() = TextFieldDefaults.colors(
 
 @Composable
 private fun LoginForm(vm: AccountViewModel, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).padding(bottom = com.ktuongfx.app.ui.common.LocalNavInset.current)) {
         TextButton(onClick = onBack) { Text("‹ Quay lại", color = VioletAcc, fontWeight = FontWeight.SemiBold) }
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
             Text(
@@ -255,7 +255,7 @@ private fun AccountBody(
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp + com.ktuongfx.app.ui.common.LocalNavInset.current)) {
             if (loggedIn) {
                 item(key = "profile") {
                     ProfileHeader(busy = vm.busy, onPickPhoto = { picker.launch("image/*") }, onEdit = { editMenu = true })
