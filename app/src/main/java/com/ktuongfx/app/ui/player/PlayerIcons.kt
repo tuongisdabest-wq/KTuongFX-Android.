@@ -1,5 +1,10 @@
 package com.ktuongfx.app.ui.player
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
 /** Icon vẽ bằng Canvas (material-icons-core không có Pause / Replay10). */
 @Composable
@@ -75,5 +83,22 @@ fun Skip10Icon(forward: Boolean, iconSize: Dp = 58.dp, color: Color = Color.Whit
             drawPath(head, color)
         }
         Text("10", color = color, fontSize = (iconSize.value * 0.25f).sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Sóng âm nhấp nhô cạnh tiêu đề bảng chọn âm thanh. */
+@Composable
+fun AudioWave(color: Color, iconSize: Dp = 18.dp) {
+    val phase = rememberInfiniteTransition(label = "wave").animateFloat(
+        initialValue = 0f, targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "phase"
+    )
+    Canvas(Modifier.size(iconSize)) {
+        val w = size.width
+        for (i in 0 until 5) {
+            val h = w * (0.25f + 0.7f * abs(sin(phase.value / 2f + i * 0.9f)))
+            val x = w * (0.1f + i * 0.2f)
+            drawLine(color, Offset(x, (w - h) / 2f), Offset(x, (w + h) / 2f), strokeWidth = w * 0.09f, cap = StrokeCap.Round)
+        }
     }
 }

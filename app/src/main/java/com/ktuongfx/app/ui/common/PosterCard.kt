@@ -1,7 +1,6 @@
 package com.ktuongfx.app.ui.common
 
 import androidx.compose.foundation.border
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ktuongfx.app.ui.theme.AppGold
-import com.ktuongfx.app.ui.theme.BadgeBilingual
-import com.ktuongfx.app.ui.theme.BadgeTextDark
-import com.ktuongfx.app.ui.theme.TextOnPurple
+import com.ktuongfx.app.ui.theme.TextDim
 import com.ktuongfx.app.ui.theme.TextMuted
 import com.ktuongfx.app.ui.theme.TextSoft
 
@@ -44,6 +42,8 @@ fun PosterCard(
     progress: Float? = null,
     subtitle: String? = null,
     imdb: Double? = null,
+    /** Tên gốc (thường là tiếng Anh). null = nơi gọi không có; chuỗi rỗng/trùng tên vẫn giữ một dòng trống cho hàng đều nhau. */
+    originName: String? = null,
     onClick: () -> Unit
 ) {
     Column(modifier.pressClickable(onClick)) {
@@ -60,18 +60,9 @@ fun PosterCard(
                 modifier = Modifier.fillMaxSize()
             )
             if (!episode.isNullOrBlank()) {
-                Text(
+                EpisodeChip(
                     episode,
-                    color = Color.White,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(Color(0xC70E0A1A))
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                    Modifier.align(Alignment.BottomEnd).padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
                 )
             }
             if (bilingual) {
@@ -106,10 +97,36 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp)
         )
+        if (originName != null) {
+            Text(
+                originName.takeUnless { it.equals(title, ignoreCase = true) }.orEmpty(),
+                color = TextDim,
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (imdb != null) {
             ScoreBadge(imdb, "IMDb", "imdb_logo", small = true, modifier = Modifier.padding(top = 3.dp))
         } else if (!subtitle.isNullOrBlank()) {
             Text(subtitle, color = TextMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** Nhãn tập gọn ở góc poster: "Full", "Tập 9", "Hoàn tất 10/10". */
+@Composable
+fun EpisodeChip(episode: String, modifier: Modifier = Modifier) {
+    Text(
+        episode.replace("Hoàn Tất", "Hoàn tất").replace("(", "").replace(")", ""),
+        color = AppGold,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0xD90E0A1A))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    )
 }

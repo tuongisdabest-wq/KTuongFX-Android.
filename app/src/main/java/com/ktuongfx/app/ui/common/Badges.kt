@@ -1,6 +1,15 @@
 package com.ktuongfx.app.ui.common
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import com.ktuongfx.app.R
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,55 +42,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ktuongfx.app.ui.theme.AppCard
 import com.ktuongfx.app.ui.theme.AppLine
-import com.ktuongfx.app.ui.theme.BadgeBilingual
 import com.ktuongfx.app.ui.theme.TextMuted
-import com.ktuongfx.app.ui.theme.TextOnPurple
 import com.ktuongfx.app.ui.theme.scoreColor
 import java.util.Locale
 
 /**
- * Badge Song ngữ: biểu tượng "A 文" + chữ SN. [small] = bản nhỏ cho poster.
+ * Badge Song ngữ: viên gradient có hai bong bóng thoại, thỉnh thoảng có vệt sáng lướt qua. [small] = bản nhỏ cho poster.
  */
 @Composable
 fun SnBadge(modifier: Modifier = Modifier, small: Boolean = false) {
-    val corner = if (small) 5.dp else 8.dp
-    val box = if (small) 11.dp else 16.dp
-    val boxCorner = if (small) 3.dp else 4.dp
-    val offX = if (small) 8.dp else 12.dp
-    val offY = if (small) 5.dp else 8.dp
+    val sweep = rememberInfiniteTransition(label = "sn").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "sweep"
+    )
     Row(
         modifier
-            .clip(RoundedCornerShape(corner))
-            .background(BadgeBilingual)
-            .padding(
-                start = if (small) 3.dp else 6.dp,
-                end = if (small) 5.dp else 10.dp,
-                top = if (small) 2.dp else 4.dp,
-                bottom = if (small) 2.dp else 4.dp
-            ),
+            .clip(CircleShape)
+            .background(BrandBrush)
+            .drawWithContent {
+                drawContent()
+                // Vệt sáng chỉ chạy trong 1/4 đầu mỗi chu kỳ; đọc trạng thái ở bước vẽ nên không dựng lại giao diện.
+                val t = sweep.value * 4f
+                if (t < 1f) {
+                    val x = -size.width + t * size.width * 2.5f
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color(0x80FFFFFF), Color.Transparent),
+                            start = Offset(x, 0f), end = Offset(x + size.width * 0.5f, size.height)
+                        )
+                    )
+                }
+            }
+            .padding(horizontal = if (small) 7.dp else 11.dp, vertical = if (small) 3.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (small) 4.dp else 7.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp)
     ) {
-        Box(Modifier.width(if (small) 19.dp else 28.dp).height(if (small) 16.dp else 24.dp)) {
-            Box(
-                Modifier.size(box).clip(RoundedCornerShape(boxCorner)).background(TextOnPurple),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("A", color = BadgeBilingual, fontSize = if (small) 8.sp else 11.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Box(
-                Modifier
-                    .offset(offX, offY)
-                    .size(box)
-                    .clip(RoundedCornerShape(boxCorner))
-                    .background(Color.White)
-                    .border(if (small) 1.dp else 1.5.dp, TextOnPurple, RoundedCornerShape(boxCorner)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("文", color = TextOnPurple, fontSize = if (small) 7.sp else 10.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-        Text("SN", color = TextOnPurple, fontSize = if (small) 9.sp else 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Image(painterResource(R.drawable.ic_bilingual), null, Modifier.size(if (small) 11.dp else 15.dp))
+        Text("Song ngữ", color = Color.White, fontSize = if (small) 9.sp else 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
 

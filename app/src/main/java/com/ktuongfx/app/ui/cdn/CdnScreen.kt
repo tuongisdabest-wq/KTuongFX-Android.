@@ -205,6 +205,7 @@ private fun RecentStack(items: List<CdnTitle>, onOpen: (String) -> Unit, onPlay:
 private fun Poster(item: CdnTitle, onClick: () -> Unit) {
     PosterCard(
         title = item.name,
+        originName = item.originalName,
         imageUrl = item.poster,
         episode = if (item.isSeries) "${item.episodes.size} tập" else null,
         subtitle = listOfNotNull(item.year, item.quality).joinToString(" · "),

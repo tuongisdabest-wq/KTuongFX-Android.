@@ -1,9 +1,17 @@
 package com.ktuongfx.app.ui.player
 
 import androidx.media3.common.TrackSelectionOverride
-import com.ktuongfx.app.ui.common.CtaShape
 import com.ktuongfx.app.ui.common.ticketShape
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Rational
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.res.painterResource
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.util.Consumer
+import androidx.media3.common.VideoSize
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -313,6 +321,46 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                 SystemClock.elapsedRealtime() - startAt < START_PREFETCH_LIMIT_MS
             prefetcher.tick(player)
             delay(500)
+        }
+    }
+
+    // Cửa sổ nổi (PiP): bấm Home khi đang phát thì phim thu nhỏ; trong cửa sổ nhỏ chỉ còn hình và phụ đề.
+    val pipHost = context.findActivity() as? ComponentActivity
+    var inPip by remember { mutableStateOf(pipHost?.isInPictureInPictureMode == true) }
+    DisposableEffect(pipHost, player) {
+        val host = pipHost
+        if (host == null || !host.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            return@DisposableEffect onDispose { }
+        }
+        fun params(autoEnter: Boolean): PictureInPictureParams {
+            val v = player.videoSize
+            val ratio = if (v.width > 0 && v.height > 0) v.width * v.pixelWidthHeightRatio / v.height else 16f / 9f
+            val b = PictureInPictureParams.Builder()
+                // Android chỉ nhận tỉ lệ trong khoảng 1:2,39 đến 2,39:1.
+                .setAspectRatio(Rational((ratio.coerceIn(0.42f, 2.39f) * 1000).toInt(), 1000))
+            if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(autoEnter)
+            return b.build()
+        }
+        fun refresh() { runCatching { host.setPictureInPictureParams(params(player.isPlaying)) } }
+        val playerListener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = refresh()
+            override fun onVideoSizeChanged(videoSize: VideoSize) = refresh()
+        }
+        // Android 11 trở xuống không tự vào PiP nên phải gọi khi người dùng rời app.
+        val leave = Runnable {
+            if (Build.VERSION.SDK_INT < 31 && player.isPlaying) runCatching { host.enterPictureInPictureMode(params(false)) }
+        }
+        val mode = Consumer<PictureInPictureModeChangedInfo> { inPip = it.isInPictureInPictureMode }
+        player.addListener(playerListener)
+        host.addOnUserLeaveHintListener(leave)
+        host.addOnPictureInPictureModeChangedListener(mode)
+        refresh()
+        onDispose {
+            player.removeListener(playerListener)
+            host.removeOnUserLeaveHintListener(leave)
+            host.removeOnPictureInPictureModeChangedListener(mode)
+            // Rời trình phát thì không để các màn khác tự thu thành cửa sổ nổi.
+            runCatching { host.setPictureInPictureParams(params(false)) }
         }
     }
 
@@ -647,6 +695,10 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         save(force = true)
+    }
+    // Dừng ở ON_STOP chứ không ở ON_PAUSE: vào cửa sổ nổi chỉ pause activity, còn đóng cửa sổ hay tắt màn hình mới stop.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        save(force = true)
         player.pause()
     }
 
@@ -880,14 +932,14 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = offset.x
-                    translationY = offset.y
+                    scaleX = if (inPip) 1f else scale
+                    scaleY = if (inPip) 1f else scale
+                    translationX = if (inPip) 0f else offset.x
+                    translationY = if (inPip) 0f else offset.y
                 }
         )
 
-        if (showSpeed) {
+        if (showSpeed && !inPip) {
             SpeedTestDialog(
                 context = context,
                 item = item,
@@ -900,7 +952,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
             )
         }
 
-        if (showStats && stats.isNotEmpty()) {
+        if (showStats && stats.isNotEmpty() && !inPip) {
             Text(
                 stats,
                 color = Color.White,
@@ -965,7 +1017,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
         )
 
         // Hiệu ứng chạm đúp.
-        if (tapFx != 0) {
+        if (tapFx != 0 && !inPip) {
             val left = tapFx < 0
             Box(
                 Modifier
@@ -988,7 +1040,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
 
         // Ở 20 giây cuối của tập: nút "Tập tiếp theo" kiểu Netflix.
         val remaining = duration - position
-        if (vm.hasNext && duration > 0 && remaining in 1L..20_000L && panel == Panel.None) {
+        if (vm.hasNext && duration > 0 && remaining in 1L..20_000L && panel == Panel.None && !inPip) {
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -1013,7 +1065,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                 hintMs = 0L
             }
         }
-        if (hintMs > 0L && panel == Panel.None) {
+        if (hintMs > 0L && panel == Panel.None && !inPip) {
             Row(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -1034,7 +1086,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
         }
 
         // ---- Điều khiển ----
-        AnimatedVisibility(visible = controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = controls && !inPip, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier.fillMaxSize().background(
@@ -1059,8 +1111,13 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                         Text(vm.currentEpisodeLabel(), color = Color(0xFFD0D0D8), fontSize = 12.5.sp, maxLines = 1)
                     }
                     SourceChip(vm) { panel = Panel.Source }
-                    PlayerPill("Phụ đề", active = item.subs.isNotEmpty() && subSel != "off") { panel = Panel.Subs }
-                    PlayerPill("Âm thanh", active = false) { panel = Panel.Audio }
+                    RoundBtn({ panel = Panel.Subs }) {
+                        Icon(
+                            painterResource(R.drawable.ic_subtitles), "Phụ đề",
+                            tint = if (item.subs.isNotEmpty() && subSel != "off") AppGold else Color.White
+                        )
+                    }
+                    RoundBtn({ panel = Panel.Audio }) { Icon(painterResource(R.drawable.ic_audio_wave), "Âm thanh", tint = Color.White) }
                     RoundBtn({ panel = Panel.Settings }) { Icon(Icons.Filled.Settings, "Cài đặt", tint = Color.White) }
                 }
 
@@ -1165,14 +1222,14 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
         // Mèo pixel chạy theo đệm thật; hết chờ là biến mất. Vẽ SAU lớp điều khiển để không bị che
         // (trước đây chỉ hiện khi điều khiển ẩn, mà lúc đang đệm điều khiển không tự ẩn nên mèo không bao giờ lên).
         BufferNotice(
-            active = buffering && panel == Panel.None,
+            active = buffering && panel == Panel.None && !inPip,
             player = player,
             targetMs = bufTargetMs,
             modifier = Modifier.align(Alignment.Center)
         )
 
         // ---- Bảng bên phải ----
-        when (panel) {
+        when (if (inPip) Panel.None else panel) {
             Panel.Episodes -> PanelContainer(onClose = { panel = Panel.None }) {
                 EpisodesPanel(vm) { panel = Panel.None }
             }
@@ -1419,26 +1476,13 @@ private fun SourcePanel(vm: PlayerViewModel, onClose: () -> Unit) {
     )
 }
 
-@Composable
-private fun PlayerPill(label: String, active: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        color = if (active) TextOnGold else Color.White,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(CtaShape)
-            .background(if (active) AppGold else Color(0x66000000))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    )
-}
-
 /** Chọn audio track có trong luồng đang phát. */
 @Composable
 private fun AudioPanel(player: ExoPlayer, onPicked: () -> Unit) {
-    SectionLabel("Âm thanh")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Âm thanh")
+        AudioWave(AppGold)
+    }
     val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
     if (groups.isEmpty()) {
         Text("Chưa đọc được audio track.", color = TextMuted, fontSize = 12.sp)

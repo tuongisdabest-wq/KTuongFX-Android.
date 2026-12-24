@@ -169,6 +169,7 @@ fun BrowseScreen(
                     items(vm.items, key = { it.slug }) { m ->
                         PosterCard(
                             title = m.name,
+                            originName = m.origin_name,
                             imageUrl = Api.image(m.thumb_url.ifBlank { m.poster_url }),
                             episode = m.episode_current,
                             subtitle = m.year.takeIf { it.isNotBlank() },

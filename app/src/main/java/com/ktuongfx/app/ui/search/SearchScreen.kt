@@ -187,6 +187,7 @@ private fun Results(vm: SearchViewModel, onOpen: (String, String) -> Unit, onPer
         items(list, key = { "${it.provider}:${it.movie.slug}" }) { h ->
             PosterCard(
                 title = h.movie.name,
+                originName = h.movie.origin_name,
                 imageUrl = Api.image(h.movie.thumb_url.ifBlank { h.movie.poster_url }),
                 episode = h.movie.episode_current,
                 bilingual = h.provider == "VS" || h.movie.slug in vm.bilingual,

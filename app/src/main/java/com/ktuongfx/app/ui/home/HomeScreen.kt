@@ -9,7 +9,24 @@ import com.ktuongfx.app.ui.common.LocalNavInset
 import com.ktuongfx.app.ui.theme.DisplayFont
 import com.ktuongfx.app.ui.theme.AppRed
 import com.ktuongfx.app.ui.theme.AppViolet
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import com.ktuongfx.app.R
+import com.ktuongfx.app.ui.common.GENRE_HEADER
+import com.ktuongfx.app.ui.common.RowHeader
+import com.ktuongfx.app.ui.common.RowStyle
+import com.ktuongfx.app.ui.common.rowStyle
+import com.ktuongfx.app.ui.theme.TextDim
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -155,13 +172,14 @@ fun HomeScreen(
                 }
 
                 items(vm.sections, key = { it.key }) { section ->
+                    val style = rowStyle(section.key, section.title, section.config?.slug.orEmpty())
                     when {
                         section.layout == "actors" && section.actors.isNotEmpty() ->
-                            ActorRow(section.title, section.actors, onActorClick)
+                            ActorRow(section.title, style, section.actors, onActorClick)
                         section.error != null && section.movies.isEmpty() ->
-                            RowError(section.title, section.error) { vm.retryRow(section) }
+                            RowError(section.title, style, section.error) { vm.retryRow(section) }
                         section.movies.isNotEmpty() ->
-                            MovieRow(section, vm.posters, vm.backdrops, vm.resolved, vm.bilingual, seen, onMovieClick)
+                            MovieRow(section, style, moreOf(section, onBrowse), vm.posters, vm.backdrops, vm.resolved, vm.bilingual, seen, onMovieClick)
                     }
                 }
             }
@@ -248,39 +266,62 @@ private fun TopChip(text: String, dropdown: Boolean = false, onClick: () -> Unit
     }
 }
 
-private data class GenreShortcut(val name: String, val slug: String, val from: Color, val to: Color)
+private data class GenreShortcut(val name: String, val slug: String, val from: Color, val to: Color, val art: Int)
 
 private val GENRE_SHORTCUTS = listOf(
-    GenreShortcut("Hành Động", "hanh-dong", Color(0xFFF0488A), Color(0xFFC2334F)),
-    GenreShortcut("Tình Cảm", "tinh-cam", Color(0xFF2FD091), Color(0xFF12935F)),
-    GenreShortcut("Hài Hước", "hai-huoc", Color(0xFFFB923C), Color(0xFFD9611B)),
-    GenreShortcut("Kinh Dị", "kinh-di", Color(0xFF8B5CF6), Color(0xFF5A31C4)),
-    GenreShortcut("Cổ Trang", "co-trang", Color(0xFF38BDF8), Color(0xFF1D7FB8)),
-    GenreShortcut("Hoạt Hình", "hoat-hinh", Color(0xFFF472B6), Color(0xFFB83280))
+    GenreShortcut("Hành Động", "hanh-dong", Color(0xFFFF5C8A), Color(0xFFA81E45), R.drawable.art_genre_action),
+    GenreShortcut("Tình Cảm", "tinh-cam", Color(0xFF34D9A0), Color(0xFF0B7A55), R.drawable.art_genre_romance),
+    GenreShortcut("Hài Hước", "hai-huoc", Color(0xFFFFA24C), Color(0xFFD2540F), R.drawable.art_genre_comedy),
+    GenreShortcut("Kinh Dị", "kinh-di", Color(0xFF8B5CF6), Color(0xFF2E1065), R.drawable.art_genre_horror),
+    GenreShortcut("Cổ Trang", "co-trang", Color(0xFF43C6FA), Color(0xFF15618F), R.drawable.art_genre_costume),
+    GenreShortcut("Hoạt Hình", "hoat-hinh", Color(0xFFFF85C2), Color(0xFFA8206F), R.drawable.art_genre_cartoon)
 )
 
-/** Hàng "Bạn đang quan tâm gì?": thẻ thể loại nhiều màu, bấm vào mở màn Khám phá đã lọc sẵn. */
+/** Hàng "Bạn đang quan tâm gì?": thẻ thể loại có hình minh họa trôi nhẹ, bấm vào mở màn Khám phá đã lọc sẵn. */
 @Composable
 private fun GenreShortcuts(onPick: (String) -> Unit) {
+    val drift = rememberInfiniteTransition(label = "genre").animateFloat(
+        initialValue = -1f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "drift"
+    )
     Column(Modifier.padding(top = 16.dp)) {
-        SectionTitle("Bạn đang quan tâm gì?")
+        RowHeader("Bạn đang quan tâm gì?", GENRE_HEADER)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(GENRE_SHORTCUTS, key = { it.slug }) { g ->
+            itemsIndexed(GENRE_SHORTCUTS, key = { _, g -> g.slug }) { i, g ->
                 Box(
                     Modifier
-                        .width(150.dp)
-                        .height(92.dp)
+                        .width(156.dp)
+                        .height(98.dp)
                         .pressClickable { onPick(g.slug) }
                         .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 40.dp, bottomEnd = 16.dp, bottomStart = 40.dp))
-                        .background(Brush.linearGradient(listOf(g.from, g.to))),
-                    contentAlignment = Alignment.BottomStart
+                        .background(Brush.linearGradient(listOf(g.from, g.to)))
+                        .drawBehind {
+                            val c = Offset(size.width * 0.74f, size.height * 0.43f)
+                            drawCircle(Color(0x14FFFFFF), size.height * 0.57f, c)
+                            drawCircle(Color(0x1AFFFFFF), size.height * 0.41f, c)
+                        }
                 ) {
+                    Image(
+                        painterResource(g.art), null,
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 3.dp, end = 4.dp)
+                            .size(80.dp)
+                            .graphicsLayer {
+                                // Ô chẵn/lẻ trôi ngược nhau cho đỡ đều tăm tắp.
+                                val d = if (i % 2 == 0) drift.value else -drift.value
+                                translationY = d * 3.dp.toPx()
+                                rotationZ = 4f + d * 3f
+                            }
+                    )
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to g.to.copy(alpha = 0.6f))))
                     Text(
                         g.name,
                         color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(start = 16.dp, bottom = 12.dp)
+                        style = TextStyle(shadow = Shadow(Color(0x99000000), blurRadius = 8f)),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 10.dp)
                     )
                 }
             }
@@ -312,9 +353,9 @@ private fun HeroSection(vm: HomeViewModel, onHeroOpen: (HeroSlide) -> Unit) {
 }
 
 @Composable
-private fun RowError(title: String, message: String, onRetry: () -> Unit) {
+private fun RowError(title: String, style: RowStyle, message: String, onRetry: () -> Unit) {
     Column(Modifier.padding(top = 16.dp)) {
-        SectionTitle(title)
+        RowHeader(title, style)
         StateMessage(
             icon = Icons.Filled.Warning,
             title = "Chưa tải được dòng này",
@@ -326,18 +367,9 @@ private fun RowError(title: String, message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(4.dp).height(18.dp).clip(CircleShape).background(BrandBrush))
-        Spacer(Modifier.width(9.dp))
-        Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont)
-    }
-}
-
-@Composable
 private fun ContinueRow(list: List<Store.HistEntry>, onContinue: (Store.HistEntry) -> Unit) {
     Column(Modifier.padding(top = 12.dp)) {
-        SectionTitle("Đang xem dở")
+        RowHeader("Đang xem dở", rowStyle("continue", "Đang xem dở"))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -372,6 +404,8 @@ private fun ContinueCard(e: Store.HistEntry, onClick: () -> Unit) {
 @Composable
 private fun MovieRow(
     section: HomeSection,
+    style: RowStyle,
+    onMore: (() -> Unit)?,
     posters: Map<String, String>,
     backdrops: Map<String, String>,
     resolved: Map<String, Boolean>,
@@ -381,7 +415,7 @@ private fun MovieRow(
 ) {
     val horizontal = section.layout == "horizontal"
     Column(Modifier.padding(top = 16.dp).fadeInOnce(seen, section.key)) {
-        SectionTitle(section.title)
+        RowHeader(section.title, style, onMore)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -398,9 +432,10 @@ private fun MovieRow(
                     posters[m.slug] ?: Api.image(m.thumb_url.ifBlank { m.poster_url })
                 }
                 if (section.rank) {
-                    RankedItem(index + 1, m.name, url, m.episode_current) { onClick(m) }
+                    RankedItem(index + 1, m.name, m.origin_name, url, m.episode_current) { onClick(m) }
                 } else PosterCard(
                     title = m.name,
+                    originName = m.origin_name,
                     imageUrl = url,
                     modifier = Modifier.width(if (horizontal) 200.dp else 110.dp),
                     horizontal = horizontal,
@@ -413,9 +448,20 @@ private fun MovieRow(
     }
 }
 
+/** Nút "xem tất cả" chỉ có ở hàng mà màn Khám phá lọc được đúng nội dung. */
+private fun moreOf(section: HomeSection, onBrowse: (String, String, String) -> Unit): (() -> Unit)? {
+    val c = section.config ?: return null
+    return when {
+        c.type == "the-loai" -> ({ onBrowse("", c.slug, "") })
+        c.type == "quoc-gia" -> ({ onBrowse("", "", c.slug) })
+        c.type == "danh-sach" && (c.slug == "phim-le" || c.slug == "phim-bo") -> ({ onBrowse(c.slug, "", "") })
+        else -> null
+    }
+}
+
 /** Mục trong hàng xếp hạng kiểu Netflix: số viền rỗng cỡ lớn bên trái, poster đè lên mép phải của số. */
 @Composable
-private fun RankedItem(rank: Int, title: String, imageUrl: String?, episode: String?, onClick: () -> Unit) {
+private fun RankedItem(rank: Int, title: String, originName: String, imageUrl: String?, episode: String?, onClick: () -> Unit) {
     val numberW = if (rank >= 10) 150.dp else 78.dp
     Row(Modifier.pressClickable(onClick)) {
         RankNumber(rank, Modifier.width(numberW).height(150.dp))
@@ -439,6 +485,10 @@ private fun RankedItem(rank: Int, title: String, imageUrl: String?, episode: Str
                 }
             }
             Text(title, color = TextSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text(
+                originName.takeUnless { it.equals(title, ignoreCase = true) }.orEmpty(),
+                color = TextDim, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -471,9 +521,9 @@ private fun RankNumber(rank: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActorRow(title: String, actors: List<FavActor>, onActorClick: (Long) -> Unit) {
+private fun ActorRow(title: String, style: RowStyle, actors: List<FavActor>, onActorClick: (Long) -> Unit) {
     Column(Modifier.padding(top = 16.dp)) {
-        SectionTitle(title)
+        RowHeader(title, style)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
