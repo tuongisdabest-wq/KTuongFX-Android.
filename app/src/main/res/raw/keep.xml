@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Giữ logo TMDB/IMDb khi bật shrinkResources (logo được tra theo tên nên bộ rút gọn không thấy tham chiếu). -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/tmdb_logo,@drawable/imdb_logo" />
