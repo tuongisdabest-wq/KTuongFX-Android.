@@ -3,6 +3,7 @@ package com.ktuongfx.app.data
 /** Sắp xếp, dọn tên và tự chọn phụ đề. Nhận diện theo mã ngôn ngữ trước, không có thì theo tên. */
 object Subs {
     private val PREFIX = Regex("""^\s*\d+\s*[_.\-]\s*""")
+    private val GENERIC = Regex("""Phụ đề(-\d+)?""")
     private val SPLIT = Regex("""[^\p{L}]+""")
 
     /** "13_German" -> "German". */
@@ -23,9 +24,16 @@ object Subs {
         }
     }
 
+    /** Tên chung chung "Phụ đề" (mini CDN đặt khi không nhập tên) -> tên theo ngôn ngữ. */
+    private fun displayLabel(t: SubTrack): String {
+        val label = cleanLabel(t.label)
+        if (!GENERIC.matches(label)) return label
+        return when (key(t)) { "vi" -> "Tiếng Việt"; "en" -> "Tiếng Anh"; else -> label }
+    }
+
     /** Tiếng Việt lên đầu, rồi tiếng Anh, còn lại giữ thứ tự nguồn. Tên đã dọn. */
     fun arrange(list: List<SubTrack>): List<SubTrack> =
-        list.map { it.copy(label = cleanLabel(it.label)) }
+        list.map { it.copy(label = displayLabel(it)) }
             .sortedBy { when (key(it)) { "vi" -> 0; "en" -> 1; else -> 2 } }
 
     /**
