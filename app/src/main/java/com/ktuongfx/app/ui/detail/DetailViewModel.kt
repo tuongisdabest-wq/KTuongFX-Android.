@@ -23,6 +23,7 @@ import com.ktuongfx.app.data.Session
 import com.ktuongfx.app.data.Store
 import com.ktuongfx.app.data.TMDB_IMG_W1280
 import com.ktuongfx.app.data.TmdbMatch
+import com.ktuongfx.app.data.Gallery
 import com.ktuongfx.app.data.TmdbRepository
 import com.ktuongfx.app.data.TmdbVideo
 import com.ktuongfx.app.data.VsmovRepository
@@ -93,6 +94,8 @@ class DetailViewModel(handle: SavedStateHandle) : ViewModel() {
     var videos by mutableStateOf<List<TmdbVideo>>(emptyList())
         private set
     var stills by mutableStateOf<List<String>>(emptyList())
+        private set
+    var posterArts by mutableStateOf<List<String>>(emptyList())
         private set
     var nextAirText by mutableStateOf<String?>(null)
         private set
@@ -397,9 +400,12 @@ class DetailViewModel(handle: SavedStateHandle) : ViewModel() {
 
     private suspend fun loadExtras(match: TmdbMatch) {
         // Tải song song: dữ liệu đầy đủ (vi-VN) + tên người bằng chữ Latin (en-US).
+        var gallery: Gallery? = null
         val (full, enNames) = coroutineScope {
             val f = async { soft { TmdbRepository.getFull(match.id, match.mediaType) } }
             val n = async { soft { TmdbRepository.getEnglishNames(match.id, match.mediaType) } }
+            val g = async { soft { TmdbRepository.getGallery(match.id, match.mediaType) } }
+            gallery = g.await()
             f.await() to (n.await() ?: emptyMap())
         }
         if (full == null) {
@@ -419,7 +425,9 @@ class DetailViewModel(handle: SavedStateHandle) : ViewModel() {
             .filter { it.site == "YouTube" && it.key.isNotBlank() }
             .sortedWith(compareBy({ typeRank(it.type) }, { langRank(it.iso_639_1) }))
             .take(8)
-        stills = full.images?.backdrops.orEmpty().map { it.file_path }.filter { it.isNotBlank() }.take(24)
+        stills = gallery?.backdrops?.takeIf { it.isNotEmpty() }
+            ?: full.images?.backdrops.orEmpty().map { it.file_path }.filter { it.isNotBlank() }
+        posterArts = gallery?.posters.orEmpty()
 
         full.next_episode_to_air?.let { ne ->
             val p = ne.air_date.orEmpty().split("-")

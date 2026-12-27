@@ -53,6 +53,9 @@ private data class TmdbImages(
     val backdrops: List<TmdbArt> = emptyList()
 )
 
+/** Ảnh cho tab Thư viện: đường dẫn ảnh cảnh phim (ngang) và poster (dọc). */
+class Gallery(val backdrops: List<String>, val posters: List<String>)
+
 /** Ảnh nền Hero không có chữ: poster dọc (nếu có) và backdrop ngang, đều là bản "textless". */
 class TextlessArt(val poster: String?, val backdrop: String?)
 
@@ -405,6 +408,18 @@ object TmdbRepository {
         )
         textlessCache[key] = result
         return result
+    }
+
+    /** Mọi ảnh của phim, không lọc ngôn ngữ (getFull chỉ lấy vi/en/không chữ nên rất ít ảnh). Lỗi -> null. */
+    suspend fun getGallery(tmdbId: Long, mediaType: String): Gallery? {
+        val text = tmdbGet("/$mediaType/$tmdbId/images", null) ?: return null
+        val imgs = try {
+            Net.decode<TmdbImages>(text)
+        } catch (e: Exception) {
+            return null
+        }
+        fun paths(list: List<TmdbArt>, max: Int) = list.map { it.file_path }.filter { it.isNotBlank() }.distinct().take(max)
+        return Gallery(paths(imgs.backdrops, 60), paths(imgs.posters, 30))
     }
 
     // ---- Diễn viên, trailer, ảnh phim, người ----

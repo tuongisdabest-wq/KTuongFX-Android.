@@ -816,7 +816,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.galleryTab(
     val trailerId = kkTrailer?.let { YT_RE.find(it)?.groupValues?.get(1) } ?: main?.key
     val others = vm.videos.drop(if (kkTrailer == null && main != null) 1 else 0)
 
-    if (trailerUrl == null && vm.stills.isEmpty()) {
+    if (trailerUrl == null && vm.stills.isEmpty() && vm.posterArts.isEmpty()) {
         item(key = "gal-empty") {
             Text("Chưa có trailer hay ảnh cho phim này.", color = TextMuted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
         }
@@ -906,6 +906,33 @@ private fun androidx.compose.foundation.lazy.LazyListScope.galleryTab(
                     )
                 }
                 if (row.size < 2) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+
+    if (vm.posterArts.isNotEmpty()) {
+        item(key = "posters-title") {
+            Row(Modifier.padding(start = 16.dp, top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Poster", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("  ${vm.posterArts.size} ảnh", color = TextMuted, fontSize = 11.5.sp)
+            }
+        }
+        itemsIndexed(vm.posterArts.chunked(3), key = { i, _ -> "poster-row-$i" }) { _, row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { p ->
+                    AsyncImage(
+                        model = "$TMDB_IMG_W300$p",
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(2f / 3f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AppCard)
+                            .clickable { onImage("$TMDB_IMG_W780$p") }
+                    )
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

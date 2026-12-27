@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ktuongfx.app.data.Availability
 import com.ktuongfx.app.data.CreditItem
 import com.ktuongfx.app.data.PersonDetail
 import com.ktuongfx.app.data.TmdbRepository
@@ -25,6 +26,10 @@ class PersonViewModel(handle: SavedStateHandle) : ViewModel() {
     var person by mutableStateOf<PersonDetail?>(null)
         private set
     var credits by mutableStateOf<List<CreditItem>>(emptyList())
+        private set
+
+    /** Đang kiểm tra phim nào có nguồn xem. */
+    var checking by mutableStateOf(true)
         private set
 
     /** Tiểu sử đang hiển thị (tiếng Việt nếu có). */
@@ -64,11 +69,19 @@ class PersonViewModel(handle: SavedStateHandle) : ViewModel() {
                 return@launch
             }
             person = p
-            credits = p.combined_credits?.cast.orEmpty()
-                .filter { !it.poster_path.isNullOrBlank() && !(it.title ?: it.name).isNullOrBlank() }
+            val candidates = p.combined_credits?.cast.orEmpty()
+                .filter { !it.poster_path.isNullOrBlank() && !(it.title ?: it.name).isNullOrBlank() && !Availability.isShow(it) }
                 .distinctBy { it.id }
                 .sortedByDescending { it.popularity }
-                .take(18)
+                .take(40)
+            // Chạy riêng để tiểu sử hiện ngay, không chờ kiểm tra nguồn.
+            viewModelScope.launch {
+                val enTitles = soft { TmdbRepository.getPerson(id, "en-US") }?.combined_credits?.cast.orEmpty()
+                    .mapNotNull { c -> (c.title ?: c.name)?.let { c.id to it } }
+                    .toMap()
+                credits = Availability.filter(candidates, enTitles)
+                checking = false
+            }
             bio = p.biography.trim()
             loading = false
 

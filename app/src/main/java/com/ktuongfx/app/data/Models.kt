@@ -257,7 +257,10 @@ data class CreditItem(
     val poster_path: String? = null,
     val character: String? = null,
     val vote_count: Int = 0,
-    val popularity: Double = 0.0
+    val popularity: Double = 0.0,
+    val original_title: String? = null,
+    val original_name: String? = null,
+    val genre_ids: List<Int> = emptyList()
 )
 
 @Serializable

@@ -122,6 +122,15 @@ fun PersonScreen(
                     }
                 }
 
+                if (vm.checking || vm.credits.isEmpty()) {
+                    item {
+                        Text(
+                            if (vm.checking) "Đang tìm phim xem được…" else "Chưa có phim nào xem được.",
+                            color = TextMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, bottom = 10.dp)
+                        )
+                    }
+                }
+
                 if (vm.credits.isNotEmpty()) {
                     item {
                         Text("Phim đã tham gia", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 10.dp))
