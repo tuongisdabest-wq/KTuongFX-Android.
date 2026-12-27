@@ -98,7 +98,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
 import androidx.media3.common.text.Cue
-import androidx.media3.common.text.CueGroup
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -161,14 +160,15 @@ private fun fmt(ms: Long): String {
     return if (h > 0) String.format("%d:%02d:%02d", h, m, sec) else String.format("%02d:%02d", m, sec)
 }
 
-private fun applySub(player: ExoPlayer, code: String) {
-    val b = player.trackSelectionParameters.buildUpon()
-    if (code == "off") {
-        b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-    } else {
-        b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguage(code)
-    }
-    player.trackSelectionParameters = b.build()
+/**
+ * Phụ đề do app tự tải và tự vẽ (xem SoftSubs) nên luôn tắt track chữ của ExoPlayer: nếu bật, sub mặc định
+ * trong master HLS sẽ vẽ chồng lên cùng một SubtitleView (đang chọn tiếng Việt mà lúc hiện Việt, lúc hiện Anh).
+ */
+private fun disablePlayerSubs(player: ExoPlayer) {
+    player.trackSelectionParameters = player.trackSelectionParameters
+        .buildUpon()
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        .build()
 }
 
 /** Giới hạn chiều cao video (0 = tự động). Chỉ có tác dụng khi danh sách phát có nhiều mức chất lượng. */
@@ -565,21 +565,6 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                 }
             }
 
-            override fun onCues(cueGroup: CueGroup) {
-                // Bỏ vị trí/kích thước riêng ghi trong file sub (hay đặt sát đáy) để mức "Cách đáy"
-                // do người xem chọn luôn có tác dụng.
-                val cues = cueGroup.cues.map { c ->
-                    if (c.bitmap != null) c else c.buildUpon()
-                        .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
-                        .setLineAnchor(Cue.TYPE_UNSET)
-                        .setPosition(Cue.DIMEN_UNSET)
-                        .setPositionAnchor(Cue.TYPE_UNSET)
-                        .setSize(Cue.DIMEN_UNSET)
-                        .build()
-                }
-                subView?.setCues(cues)
-            }
-
             override fun onPlayerError(error: PlaybackException) {
                 val cur = currentItem
                 val http = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
@@ -720,7 +705,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
         if (!reload) {
             subSel = Subs.pick(item.subs, Store.subLang, item.adminSub)
         }
-        applySub(player, subSel)
+        disablePlayerSubs(player)
         player.setMediaItem(mi, resumeAt)
         player.prepare()
         player.playWhenReady = keepPlaying
@@ -1272,7 +1257,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                     onSub = {
                         subSel = it
                         Store.subLang = item.subs.firstOrNull { t -> t.code == it }?.let(Subs::key) ?: "off"
-                        applySub(player, it)
+                        disablePlayerSubs(player)
                     },
                     onSubSize = { subSizePct = it; Store.subSizePct = it },
                     onSubColor = { subColor = it; Store.subColor = it },
@@ -1296,7 +1281,7 @@ private fun ExoSurface(vm: PlayerViewModel, item: PlayItem, onBack: () -> Unit) 
                 if (item.subs.isEmpty()) {
                     Text("Tập này không có phụ đề rời.", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
                 } else {
-                    val pick: (String) -> Unit = { subSel = it; Store.subLang = item.subs.firstOrNull { t -> t.code == it }?.let(Subs::key) ?: "off"; applySub(player, it); panel = Panel.None }
+                    val pick: (String) -> Unit = { subSel = it; Store.subLang = item.subs.firstOrNull { t -> t.code == it }?.let(Subs::key) ?: "off"; disablePlayerSubs(player); panel = Panel.None }
                     OptionRow("Tắt", subSel == "off") { pick("off") }
                     item.subs.forEach { sb -> OptionRow(sb.label.ifBlank { sb.code }, subSel == sb.code) { pick(sb.code) } }
                 }
